@@ -7,7 +7,7 @@
  * La firma lleva la CADENA de actas (`chain`): es lo que `verifySignedFor` necesita para
  * comprobar que el aparato es miembro con `sign` de la cuenta del directorio.
  */
-import { loadLink, clientLink, dataDir, renewLink, refreshChain, enroll } from '@dotrino/remote-agent/link'
+import { loadLink, clientLink, dataDir, renewLink, refreshChain, enroll, ensureRecord } from '@dotrino/remote-agent/link'
 import { waitForSecrets } from '@dotrino/vault/service'
 import { formatDeviceInfo, deviceInfo } from '@dotrino/vault/device-info'
 /** @import { Signature } from '@dotrino/remote-agent/link' */
@@ -17,7 +17,7 @@ import { formatDeviceInfo, deviceInfo } from '@dotrino/vault/device-info'
  * @typedef {object} DirectoryIdentity
  * @property {string | undefined} device  la llave pública del aparato
  * @property {(data: object) => Promise<Signature>} signData
- * @property {{ ns: string, proxyUrl: string, masterPubkey: string, device: unknown, cert: unknown, enc: unknown }} secretsArgs
+ * @property {{ ns: string, proxyUrl: string, masterPubkey: string, device: unknown, cert: unknown, enc: unknown, acta: unknown }} secretsArgs
  */
 
 export const NS = 'names'
@@ -56,6 +56,12 @@ export async function loadDirectoryIdentity ({ dir = identityDir(), log = consol
     throw Object.assign(new Error(`not enrolled: run \`dotrino-names enroll <invite>\` (dir ${dir})`), { code: 'not-enrolled' })
   }
   if (!raw.enc?.privateJwk) throw Object.assign(new Error('this link has no encryption key: enroll again'), { code: 'no-enc' })
+  // EL ACTA, ANTES QUE NADA: sin ella no se sabe a qué bóveda sellar, y desde el corte del
+  // 2026-12-15 lo que va sin sellar se rechaza (renovar, la cadena, los secretos). El enlace de
+  // este aparato es anterior a remote-agent 0.57.0 y no la tenía: `ensureRecord` la saca de la
+  // caché del proxio y la guarda.
+  const rec = await ensureRecord(raw, { dir })
+  if (!rec.ok) throw Object.assign(new Error(`no trusted acta for the directory account: ${rec.reason}`), { code: 'no-acta' })
   const r = await renewLink(raw, { dir })
   if (r.renewed) log(`[identity] cert renewed · acta #${r.seq}`)
   else if (r.reason && r.reason !== 'not due') log(`[identity] cert not renewed: ${r.reason}`)
@@ -71,7 +77,7 @@ export async function loadDirectoryIdentity ({ dir = identityDir(), log = consol
   return {
     device: raw.device.publickey,
     signData: (data) => link.id.signData(data),
-    secretsArgs: { ns: NS, proxyUrl: link.proxy, masterPubkey: raw.iss, device: raw.device, cert: raw.cert, enc: raw.enc }
+    secretsArgs: { ns: NS, proxyUrl: link.proxy, masterPubkey: raw.iss, device: raw.device, cert: raw.cert, enc: raw.enc, acta: raw.acta }
   }
 }
 

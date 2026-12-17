@@ -1,6 +1,6 @@
 // Los pilares que usa el servidor no publican tipos: aquí se declara SOLO lo que se usa,
 // con la forma que tiene su código (@dotrino/pay 0.1.0, verifier 0.3.0, update 0.7.0,
-// remote-agent 0.32.1, vault 0.116.0).
+// remote-agent 0.66.0, vault 0.131.7).
 
 declare module '@dotrino/pay' {
   export interface Price { subtotal: string, tax: string, total: string }
@@ -35,6 +35,7 @@ declare module '@dotrino/remote-agent/link' {
     proxy?: string
     device?: { publickey?: string, privateJwk?: unknown }
     enc?: { privateJwk?: unknown } & Record<string, unknown>
+    acta?: unknown
   }
   export interface Signature { signature: string, publickey: string, chain?: unknown[] }
   export function dataDir (name?: string): string
@@ -42,6 +43,7 @@ declare module '@dotrino/remote-agent/link' {
   export function clientLink (link: Link, opts?: { dir?: string }): { id: { signData (data: object): Promise<Signature> }, cert: unknown, iss: string, proxy: string }
   export function renewLink (link: Link, opts?: { dir?: string, force?: boolean }): Promise<{ renewed: boolean, seq?: number | null, reason?: string }>
   export function refreshChain (link: Link, opts?: { dir?: string }): Promise<{ ok: true, seq: number, self?: boolean } | { ok: false, reason: string }>
+  export function ensureRecord (link: Link, opts?: { dir?: string }): Promise<{ ok: boolean, seq?: number, reason?: string }>
   export function enroll (args: { qr: string, label?: string, dir?: string, ns?: string | null, onChallenge?: (c: unknown) => void, timeoutMs?: number }): Promise<Link>
 }
 
@@ -53,6 +55,7 @@ declare module '@dotrino/vault/service' {
     device: unknown
     cert: unknown
     enc: unknown
+    acta?: unknown
     dir?: string
     retryMs?: number
     maxRetryMs?: number
